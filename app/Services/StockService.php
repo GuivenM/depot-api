@@ -15,9 +15,9 @@ class StockService
      * Seul point d'entrée pour modifier le stock.
      * $qty est en BOUTEILLES, signée (+ entrée, - sortie).
      */
-    public function move(Product $product, string $type, int $qty, User $by, ?Model $ref = null, ?string $note = null): StockMovement
+    public function move(Product $product, string $type, int $qty, User $by, ?Model $ref = null, ?string $note = null, ?string $uuid = null): StockMovement
     {
-        return DB::transaction(function () use ($product, $type, $qty, $by, $ref, $note) {
+        return DB::transaction(function () use ($product, $type, $qty, $by, $ref, $note, $uuid) {
             $p = Product::lockForUpdate()->findOrFail($product->id);
 
             if ($p->stock_bottles + $qty < 0) {
@@ -34,6 +34,7 @@ class StockService
                 'note'           => $note,
                 'reference_type' => $ref?->getMorphClass(),
                 'reference_id'   => $ref?->getKey(),
+                'uuid'           => $uuid,
             ]);
         });
     }

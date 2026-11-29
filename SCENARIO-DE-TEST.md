@@ -49,11 +49,18 @@ T="X-Tenant: chez-paul"
 | 17 | Rapport d'activité | `GET $API/reports/activity.pdf` | ventes, marge, meilleurs produits, caisses |
 | 18 | Créances | `GET $API/reports/receivables.pdf` | clients qui doivent, du plus gros au plus petit |
 | 19 | Export Excel | `GET $API/reports/sales.csv` | s'ouvre dans Excel, accents corrects |
-| 20 | Droits | refaire 6 avec le `vendeur`, puis `GET $API/reports/activity.pdf` avec lui | 6 : 201 ; rapport : **403** |
+| 20a | Caisse du vendeur | se connecter en `vendeur`, puis `POST $API/cash/open` `{"opening_amount":10000}` **avec le token du vendeur** | 201 (sans cela : 409 « Aucune caisse ouverte ») |
+| 20b | Droits | refaire 6 avec le `vendeur`, puis `GET $API/reports/activity.pdf` avec lui | 6 : 201 ; rapport : **403** |
 | 21 | Compte désactivé | `POST $API/users/<id>/deactivate` puis utiliser son ancien token | **401** |
 | 22 | Journal d'audit | `GET $API/audit-logs` | dépassement de limite, annulation, écart de caisse, désactivation |
 
 Pour changer un mot de passe provisoire : `POST $API/me/password` `{"current_password":"…","password":"…","password_confirmation":"…"}`.
+
+> **Une caisse est personnelle, pas celle du dépôt.** Chaque utilisateur ouvre et clôture la sienne, et toute vente, tout paiement client en espèces
+> ou toute dépense se range dans **la caisse de la personne connectée**. Ouvrir la caisse avec le token du gérant ne rend pas celle du vendeur ouverte :
+> avec le token du vendeur, `GET $API/cash/current` répond `"session": null` et une vente répond **409 « Aucune caisse ouverte : ouvrez votre caisse avant de vendre »**.
+> Quand une caisse semble « toujours fermée », vérifier d'abord **quel token** sert à l'appel : `GET $API/cash/current` avec ce même token dit si *cet utilisateur* a une caisse ouverte.
+> (Seuls gérant, caissier et vendeur ont une caisse ; le magasinier n'en a pas.)
 
 ## 3. Côté serveur
 

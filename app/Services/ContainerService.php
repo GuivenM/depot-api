@@ -116,9 +116,9 @@ class ContainerService
     }
 
     /** Un client rapporte des casiers vides (hors vente). */
-    public function customerReturn(User $by, Customer $customer, int $typeId, int $quantity, ?string $note = null): ContainerHolding
+    public function customerReturn(User $by, Customer $customer, int $typeId, int $quantity, ?string $note = null, ?string $uuid = null): ContainerHolding
     {
-        return DB::transaction(function () use ($by, $customer, $typeId, $quantity, $note) {
+        return DB::transaction(function () use ($by, $customer, $typeId, $quantity, $note, $uuid) {
             $type = ContainerType::lockForUpdate()->findOrFail($typeId);
             $holding = $this->holding($type, 'customer', $customer->id);
 
@@ -129,7 +129,7 @@ class ContainerService
             $holding->update(['quantity' => $holding->quantity - $quantity]);
             $type->increment('empty_stock', $quantity);
 
-            $this->log($by, $type, 'return_in', 'customer', $customer->id, -$quantity, $quantity, $holding->quantity, null, $note);
+            $this->log($by, $type, 'return_in', 'customer', $customer->id, -$quantity, $quantity, $holding->quantity, null, $note, $uuid);
 
             return $holding->fresh();
         });
@@ -287,6 +287,7 @@ class ContainerService
         ?int $balanceAfter,
         ?Model $ref = null,
         ?string $note = null,
+        ?string $uuid = null,
     ): void {
         ContainerMovement::create([
             'container_type_id'   => $type->id,
@@ -300,6 +301,7 @@ class ContainerService
             'reference_id'        => $ref?->getKey(),
             'user_id'             => $by->id,
             'note'                => $note,
+            'uuid'                => $uuid,
         ]);
     }
 }

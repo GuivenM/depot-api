@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\ContainerHolding;
+use App\Models\ContainerMovement;
 use App\Models\ContainerType;
 use App\Models\Customer;
 use App\Services\ContainerService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 
 class ContainerController extends Controller
@@ -102,11 +104,25 @@ class ContainerController extends Controller
             'container_type_id' => 'required|integer|exists:container_types,id',
             'quantity'          => 'required|integer|min:1|max:100000',
             'note'              => 'nullable|string|max:255',
+            'uuid'              => 'nullable|uuid',   // idempotent : un renvoi ne rend pas les casiers deux fois
         ]);
 
-        $holding = $this->containers->customerReturn(
-            $request->user(), $customer, $data['container_type_id'], $data['quantity'], $data['note'] ?? null
-        );
+        $uuid = $data['uuid'] ?? null;
+
+        if ($uuid && $done = ContainerMovement::where('uuid', $uuid)->first()) {
+            return response()->json(['quantity_left' => $this->quantityLeft($customer, $done->container_type_id)]);
+        }
+
+        try {
+            $holding = $this->containers->customerReturn(
+                $request->user(), $customer, $data['container_type_id'], $data['quantity'], $data['note'] ?? null, $uuid
+            );
+        } catch (UniqueConstraintViolationException $e) {
+            if ($uuid && $done = ContainerMovement::where('uuid', $uuid)->first()) {
+                return response()->json(['quantity_left' => $this->quantityLeft($customer, $done->container_type_id)]);
+            }
+            throw $e;
+        }
 
         return response()->json(['quantity_left' => $holding->quantity], 201);
     }
@@ -153,5 +169,14 @@ class ContainerController extends Controller
             'deposit_amount' => "$req|integer|min:0",
             'active'         => 'sometimes|boolean',
         ]);
+    }
+
+    private function quantityLeft(Customer $customer, int $typeId): int
+    {
+        return (int) ContainerHolding::where([
+            'container_type_id' => $typeId,
+            'party_type'        => 'customer',
+            'party_id'          => $customer->id,
+        ])->value('quantity');
     }
 }

@@ -8,7 +8,7 @@ class StockMovement extends Model
 {
     protected $fillable = [
         'product_id', 'type', 'quantity', 'unit_cost',
-        'reference_type', 'reference_id', 'user_id', 'note',
+        'reference_type', 'reference_id', 'user_id', 'note', 'uuid',
     ];
 
     public function product()

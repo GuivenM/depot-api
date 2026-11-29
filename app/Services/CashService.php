@@ -15,9 +15,9 @@ class CashService
         return CashSession::open()->where('user_id', $user->id)->first();
     }
 
-    public function open(User $by, int $openingAmount): CashSession
+    public function open(User $by, int $openingAmount, ?string $uuid = null): CashSession
     {
-        return DB::transaction(function () use ($by, $openingAmount) {
+        return DB::transaction(function () use ($by, $openingAmount, $uuid) {
             if (CashSession::open()->where('user_id', $by->id)->lockForUpdate()->exists()) {
                 throw DepotException::cashSessionAlreadyOpen();
             }
@@ -26,13 +26,14 @@ class CashService
                 'user_id'        => $by->id,
                 'opening_amount' => $openingAmount,
                 'opened_at'      => now(),
+                'open_uuid'      => $uuid,
             ]);
         });
     }
 
-    public function close(CashSession $session, User $by, int $countedCash, ?string $note = null): CashSession
+    public function close(CashSession $session, User $by, int $countedCash, ?string $note = null, ?string $uuid = null): CashSession
     {
-        return DB::transaction(function () use ($session, $by, $countedCash, $note) {
+        return DB::transaction(function () use ($session, $by, $countedCash, $note, $uuid) {
             $s = CashSession::lockForUpdate()->findOrFail($session->id);
 
             if ($s->closed_at) {
@@ -48,6 +49,7 @@ class CashService
                 'counted_cash'  => $countedCash,
                 'difference'    => $countedCash - $expected,
                 'note'          => $note,
+                'close_uuid'    => $uuid,
             ]);
 
             $fresh = $s->fresh();
@@ -64,9 +66,9 @@ class CashService
         });
     }
 
-    public function addExpense(User $by, string $category, int $amount, ?string $note = null): Expense
+    public function addExpense(User $by, string $category, int $amount, ?string $note = null, ?string $uuid = null): Expense
     {
-        return DB::transaction(function () use ($by, $category, $amount, $note) {
+        return DB::transaction(function () use ($by, $category, $amount, $note, $uuid) {
             $session = CashSession::open()->where('user_id', $by->id)->lockForUpdate()->first();
 
             if (! $session) {
@@ -79,6 +81,7 @@ class CashService
                 'category'        => $category,
                 'amount'          => $amount,
                 'note'            => $note,
+                'uuid'            => $uuid,
             ]);
         });
     }
